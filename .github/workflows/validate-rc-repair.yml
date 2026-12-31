@@ -63,6 +63,12 @@ jobs:
           $xml = Get-Content $proj -Raw
           $xml = $xml -replace '\s*<None Include="Assets\\DriveCopierIconSource\.png"\s*/>', ''
           Set-Content $proj $xml -Encoding utf8
+          $runner = Join-Path $env:SOURCE_ROOT 'src/DriveCopier.Transfer/Runner/CopyJobRunner.cs'
+          $runnerText = Get-Content $runner -Raw
+          if ($runnerText -notmatch '(?m)^using DriveCopier\.GoogleDrive\.Transfer;') {
+            $runnerText = "using DriveCopier.GoogleDrive.Transfer;`n" + $runnerText
+            Set-Content $runner $runnerText -Encoding utf8
+          }
 
       - uses: actions/setup-dotnet@v4
         with:
