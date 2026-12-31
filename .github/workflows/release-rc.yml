@@ -63,6 +63,12 @@ jobs:
           $xml = Get-Content $proj -Raw
           $xml = $xml -replace '\s*<None Include="Assets\\DriveCopierIconSource\.png"\s*/>', ''
           Set-Content $proj $xml -Encoding utf8
+          $runner = Join-Path $env:SOURCE_ROOT 'src/DriveCopier.Transfer/Runner/CopyJobRunner.cs'
+          $runnerText = Get-Content $runner -Raw
+          if ($runnerText -notmatch '(?m)^using DriveCopier\.GoogleDrive\.Transfer;') {
+            $runnerText = "using DriveCopier.GoogleDrive.Transfer;`n" + $runnerText
+            Set-Content $runner $runnerText -Encoding utf8
+          }
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -73,14 +79,18 @@ jobs:
         working-directory: ${{ env.SOURCE_ROOT }}
         run: |
           dotnet restore DriveCopier.sln
+          if ($LASTEXITCODE -ne 0) { throw 'dotnet restore failed' }
           dotnet build DriveCopier.sln -c Release --no-restore
+          if ($LASTEXITCODE -ne 0) { throw 'dotnet build failed' }
 
       - name: Publish app and updater
         shell: pwsh
         working-directory: ${{ env.SOURCE_ROOT }}
         run: |
           dotnet publish src/DriveCopier.App/DriveCopier.App.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o publish/win-x64
+          if ($LASTEXITCODE -ne 0) { throw 'app publish failed' }
           dotnet publish src/DriveCopier.Updater/DriveCopier.Updater.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/updater
+          if ($LASTEXITCODE -ne 0) { throw 'updater publish failed' }
           Copy-Item publish/updater/DriveCopier.Updater.exe publish/win-x64/DriveCopier.Updater.exe -Force
 
       - name: Package and hash
